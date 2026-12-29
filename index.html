@@ -3,27 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Subject prerequisite planner</title>
-<meta name="claude:search" content="A subject prerequisite planner. Students upload a PDF, Excel or CSV curriculum, see subjects arranged in the order they can be taken, and search a subject to see its prerequisites. Works as a curriculum map or course checklist.">
+<title>Pre Requisite Checker</title>
+<meta name="claude:search" content="Pre Requisite Checker, a subject prerequisite planner. Students upload a PDF, Excel or CSV curriculum, see subjects arranged in the order they can be taken, and search a subject to see its prerequisites. Works as a curriculum map or course checklist.">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <section id="login">
+<div class="card">
+<h1 style="text-align:center;font-size:1.8rem;line-height:1.2;color:#153a78;border-bottom:4px solid #f2c14e;padding-bottom:12px">Pre Requisite Checker</h1>
 <h2 id="login-title">Sign in</h2>
-<input id="uid" placeholder="Username" aria-label="Username" autocomplete="username">
-<input id="pin" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password">
+<input id="uid" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Username" aria-label="Username" autocomplete="username">
+<div class="pwbox"><input id="pin" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password"><button type="button" id="eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></div>
 <input id="pin2" type="password" placeholder="Type the password again" aria-label="Confirm password" autocomplete="new-password" hidden>
-<label class="check"><input type="checkbox" id="showpass"> Show password</label>
 <label class="check"><input type="checkbox" id="remember"> Remember me on this device</label>
 <button class="main" id="login-go">Sign in</button>
 <button id="login-switch">Create account</button>
 <p id="loginmsg" role="status"></p>
+</div>
 </section>
 <header>
 <button id="burger" aria-label="Open menu" aria-controls="menu" aria-expanded="false">&#9776;</button>
-<h1>Subject prerequisite planner</h1>
+<h1>Pre Requisite Checker</h1>
 <span id="who"></span>
+<button id="theme" type="button"></button>
 <button id="signout">Sign out</button>
 </header>
 <div id="shade" hidden></div>
@@ -31,13 +34,23 @@
 <main>
 <p id="msg" role="status"></p>
 <section id="view-search">
-<h2>Search a subject</h2>
+<h2>Check a subject</h2>
+<p>Type a subject code or name, then tap it in the list.</p>
 <div class="row">
 <div class="searchbox"><input id="search" autocomplete="off" placeholder="Type a subject code or name" aria-label="Search a subject"><button id="reset" type="button" aria-label="Clear search" hidden>&#10005;</button><div id="suggest" hidden></div></div>
-<select id="fyear" aria-label="Year level to show"><option value="0">All year levels</option><option value="1">1st year</option><option value="2">2nd year</option><option value="3">3rd year</option><option value="4">4th year</option><option value="5">5th year</option></select>
-<select id="fsem" aria-label="Semester to show"><option value="0">All semesters</option><option value="1">First semester</option><option value="2">Second semester</option><option value="3">Middle term</option></select>
+<label class="pick">Year level<select id="fyear" aria-label="Year level to show"><option value="0">All year levels</option><option value="1">1st year</option><option value="2">2nd year</option><option value="3">3rd year</option><option value="4">4th year</option><option value="5">5th year</option></select></label>
+<label class="pick">Semester<select id="fsem" aria-label="Semester to show"><option value="0">All semesters</option><option value="1">First semester</option><option value="2">Second semester</option><option value="3">Middle term</option></select></label>
 </div>
 <div id="detail"></div>
+<div class="intro">
+<h2>How to use this checker</h2>
+<ol>
+<li><b>Add your subjects (first time only)</b>Tap the ☰ menu at the top left, choose “Upload and edit subjects”, then tap “Upload PDF, Excel or CSV” and pick your curriculum checklist.</li>
+<li><b>Find a subject</b>Tap ☰ and choose “Search a subject”. Type its code (example: CPE 211) or name (example: Data Structures), then tap a suggestion.</li>
+<li><b>Read the colors</b>Yellow means take it first. Green means it opens after your subject.</li>
+<li><b>Type your grades</b>Use the Grade box in the tables. If you did not pass a subject, the subjects that need it turn red.</li>
+</ol>
+</div>
 </section>
 <section id="view-year" hidden><div id="map"></div></section>
 <section id="view-manage" hidden>

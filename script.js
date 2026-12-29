@@ -1,6 +1,6 @@
 // 1. CONNECT YOUR GOOGLE SHEET: paste the web app URL (it ends in /exec) between the quotes.
 // Leave it empty to keep accounts in this browser only.
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbw7_PAmZiCvTEcYw7LD6DkFW2wvTjG9Kd9oTF3VA5TRjLpJc0BoS-pyOSW7bcCZRdBFLg/exec';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyErYOaOTPNeuC69uKdpwpwACFi0T_8XzTWnzreyyhwwF4obFI2DGWmka_bp_D4r7Nz/exec';
 
 let USER='';try{USER=sessionStorage.getItem('prereq-user')||localStorage.getItem('prereq-remember')||''}catch(e){}
 const $=id=>document.getElementById(id), KEY='prereq-subjects-by-year@'+USER;
@@ -39,7 +39,7 @@ function levels(){
   return {out,left};
 }
 function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
-function pick(c){const s=find(c);if(!s)return;sel=key(c);$('code').value=s.code;$('title').value=s.title;$('pre').value=s.pre.join(', ');$('year').value=s.year||0;view='search';$('search').value=s.code;$('fyear').value=$('fsem').value='0';render();window.scrollTo?.(0,0)}
+function pick(c){const s=find(c);if(!s)return;sel=key(c);$('code').value=s.code;$('title').value=s.title;$('pre').value=s.pre.join(', ');$('year').value=s.year||0;view='search';$('search').value=shown(s);$('fyear').value=$('fsem').value='0';render();window.scrollTo?.(0,0)}
 const when=s=>s&&s.year?[NAMES[s.year],SEMS[s.sem||0]].filter(Boolean).join(', '):'';
 const fits=(x,y,sm)=>!!x&&(!y||x.year===y)&&(!sm||x.sem===sm);
 const label=(y,sm)=>[y?NAMES[y]:'',sm?SEMS[sm]:''].filter(Boolean).join(', ');
@@ -121,15 +121,25 @@ function legend(kinds){
 function render(){
   saveScreen();
   $('reset').hidden=!$('search').value;
+  // the how-to guide is only for the empty search page
+  document.querySelector('#view-search .intro').hidden=!!($('search').value||+$('fyear').value||+$('fsem').value);
   const s=sel&&find(sel), pre=s?chain(sel,false):new Set(), nxt=s?chain(sel,true):new Set();
   const d=$('detail');d.textContent='';
   if(s){
     d.append(el('h3',s.code+' '+s.title),el('p',(when(s)?'You can take this in '+when(s):'No year level set')+(s.units?' ('+s.units+' units)':'')+(s.pre.length?', after completing the subjects marked yellow.':'. It has no prerequisite.'),'when'));
     const y=+$('fyear').value, sm=+$('fsem').value;
     const list=subs.filter(x=>{const k=key(x.code);return (k===sel||pre.has(k)||nxt.has(k))&&fits(x,y,sm)});
+    const answer=el('div','','answer');
+    const part=(title,codes,none)=>{const box=el('div','');box.append(el('h4',title));
+      if(!codes.length)box.append(el('p',none));
+      codes.forEach(c=>{const x=find(c),b=el('button',x?x.code+' - '+x.title:c);b.onclick=()=>pick(c);box.append(b)});answer.append(box)};
+    part('Take these first',s.pre,'Nothing. You do not need another subject first.');
+    part('After this, you can take',subs.filter(x=>x.pre.some(p=>key(p)===sel)).map(x=>x.code),'No subject depends on this one.');
+    d.append(answer);
     const warn=el('p','','warn');warn.id='blocked';d.append(warn);
     if(s.pre.some(isStanding))d.append(el('p',APPROVAL+s.code+' '+s.title+'.','notice'));
     d.append(legend(['mine','pre','next','fail']));
+    d.append(el('h3','Full details'));
     if(list.length)sheets(d,list,k=>k===sel?'sel':pre.has(k)?'pre':'next');
     else d.append(el('p','No connected subjects in '+label(y,sm)+'. Choose All year levels and All semesters to see the rest.'));
   }else if(+$('fyear').value||+$('fsem').value)yearList(d,+$('fyear').value,+$('fsem').value);
@@ -280,7 +290,9 @@ function files(mode,run){
   });
 }
 async function saveFile(f){
-  try{await files('readwrite',st=>st.put({name:f.name,date:Date.now(),data:f}));$('msg').textContent+=' The file is saved.';await showFiles()}
+  try{const taken=await files('readonly',st=>st.getAllKeys());let name=f.name;
+    for(let n=2;taken.includes(name);n++)name=f.name.replace(/(\.\w+)?$/,' ('+n+')$1');
+    await files('readwrite',st=>st.put({name,date:Date.now(),data:f}));$('msg').textContent+=' The file is saved.';await showFiles()}
   catch(e){$('msg').textContent+=' The file itself could not be saved, so keep your copy.'}
 }
 async function showFiles(){
@@ -289,10 +301,9 @@ async function showFiles(){
   box.textContent='';
   if(!list.length)box.append(el('p','No saved files yet.'));
   list.sort((a,b)=>b.date-a.date).forEach(x=>{
-    const row=el('div','','row'), use=el('button','Use this file'), del=el('button','Delete');
+    const row=el('div','','row'), use=el('button','Use this file');
     use.onclick=()=>readFile(new File([x.data],x.name),false);
-    del.onclick=()=>confirmTap(del,async()=>{await files('readwrite',st=>st.delete(x.name));showFiles()});
-    row.append(el('span',x.name+' (saved '+new Date(x.date).toLocaleDateString()+')'),use,del);box.append(row);
+    row.append(el('span',x.name+' (saved '+new Date(x.date).toLocaleDateString()+')'),use);box.append(row);
   });
 }
 showFiles();
@@ -309,7 +320,10 @@ function search(){
 // wait for a short pause in typing, so the phone keyboard stays responsive
 let typing;
 // suggestions from the first letter: code first, then subject name, then any word in the name
+const shown=x=>x.code+(x.title?' - '+x.title:'');
 function matches(q){
+  const exact=subs.find(x=>shown(x).toLowerCase()===q.toLowerCase());
+  if(exact)return [exact];
   const k=key(q), t=q.toLowerCase();
   const rank=x=>{const name=x.title.toLowerCase();return key(x.code).startsWith(k)?1:name.startsWith(t)?2:name.split(/[^a-z0-9]+/).some(w=>w.startsWith(t))?3:0};
   return subs.map(x=>[rank(x),x]).filter(m=>m[0]).sort((a,b)=>a[0]-b[0]).slice(0,8).map(m=>m[1]);
@@ -319,9 +333,9 @@ function suggest(){
   (q?matches(q):[]).forEach(x=>{const b=el('button','','');b.type='button';b.append(el('b',x.code));b.append(el('span',x.title));b.onclick=()=>choose(x);box.append(b)});
   box.hidden=!box.children.length;
 }
-function choose(x){clearTimeout(typing);$('search').value=x.code;$('suggest').hidden=true;sel=key(x.code);render();$('search').blur()}
-$('search').onfocus=suggest;
-$('search').onblur=()=>setTimeout(()=>{if(document.activeElement!==$('search'))$('suggest').hidden=true},200);
+function choose(x){clearTimeout(typing);$('search').value=shown(x);$('suggest').hidden=true;sel=key(x.code);render();$('search').blur()}
+$('search').onfocus=()=>{$('search').select();suggest()};
+$('search').onblur=()=>setTimeout(()=>{if(document.activeElement===$('search'))return;$('suggest').hidden=true;const x=sel&&find(sel);if(x&&$('search').value)$('search').value=shown(x)},200);
 $('suggest').onmousedown=e=>e.preventDefault();
 $('search').oninput=()=>{suggest();$('reset').hidden=!$('search').value;clearTimeout(typing);typing=setTimeout(search,350)};
 $('search').onkeydown=e=>{
@@ -342,7 +356,7 @@ render();
 
 // sign in: accounts live in this browser only and keep each user's data apart
 document.body.classList.toggle('locked',!USER);
-document.getElementById('who').textContent=USER;
+document.getElementById('who').textContent=(USER&&localStorage.getItem('prereq-name@'+USER))||USER;
 document.getElementById('signout').onclick=()=>{sessionStorage.removeItem('prereq-user');localStorage.removeItem('prereq-remember');location.reload()};
 async function hash(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(n=>n.toString(16).padStart(2,'0')).join('')}
 async function signIn(create){
@@ -356,7 +370,7 @@ async function signIn(create){
       users[id]=code;localStorage.setItem('prereq-users',JSON.stringify(users));
     }else if(!Object.hasOwn(users,id)||users[id]!==code){note.textContent='Wrong username or password. New here? Choose Create account.';return}
     sessionStorage.setItem('prereq-user',id);
-    localStorage.setItem('prereq-last',id);
+    localStorage.setItem('prereq-last',$('uid').value.trim());localStorage.setItem('prereq-name@'+id,$('uid').value.trim());
     if($('remember').checked)localStorage.setItem('prereq-remember',id);else localStorage.removeItem('prereq-remember');location.reload();
   }catch(e){note.textContent='This browser is blocking saved data, so sign in is not available.'}
 }
@@ -374,32 +388,38 @@ function mode(create){
 $('login-go').onclick=()=>signIn(creating);
 $('login-switch').onclick=()=>mode(!creating);
 $('pin').onkeydown=$('pin2').onkeydown=e=>{if(e.key==='Enter')signIn(creating)};
-$('showpass').onchange=()=>{$('pin').type=$('pin2').type=$('showpass').checked?'text':'password'};
+$('eye').onclick=()=>{
+  const show=$('pin').type==='password';
+  $('pin').type=$('pin2').type=show?'text':'password';
+  $('eye').setAttribute('aria-pressed',show);$('eye').setAttribute('aria-label',show?'Hide password':'Show password');
+};
 try{$('uid').value=localStorage.getItem('prereq-last')||''}catch(e){}
 
-// Google Sheets accounts: only the username and password are sent. Subjects, grades and files stay on the device.
+// Google Sheets accounts: only the username and password are sent. Subjects, grades and files stay on this device.
 (() => {
   if (!SHEET_URL) return;
   const note = $('loginmsg');
   let busy = false;
   async function sheetSignIn() {
     if (busy) return;
-    const id = $('uid').value.trim().toUpperCase(), pass = $('pin').value;
-    if (!id || pass.length < 6) { note.textContent = 'Enter your username and a password of at least 6 characters.'; return; }
+    const typed = $('uid').value.trim(), id = typed.toUpperCase(), pass = $('pin').value;
+    if (!id || !pass) { note.textContent = 'Enter your username and password.'; return; }
     if (creating && pass !== $('pin2').value) { note.textContent = 'The two passwords do not match.'; return; }
     busy = true; note.textContent = 'Please wait…';
     try {
       // a plain-text body avoids a browser pre-check that Apps Script cannot answer
-      const res = await fetch(SHEET_URL, { method: 'POST', body: JSON.stringify({ action: creating ? 'signup' : 'login', user: id, pass: pass }) });
+      const res = await fetch(SHEET_URL, { method: 'POST', body: JSON.stringify({ action: creating ? 'signup' : 'login', user: typed, pass: pass }) });
       const r = await res.json();
       if (!r.ok) { note.textContent = r.error; busy = false; return; }
       if (creating) {
-        // a new account must not pick up data left on this device by someone else with the same name
+        // a new account must not pick up data left on this device under the same name
         const old = JSON.parse(localStorage.getItem('prereq-users') || '{}');
         if (old[id] !== await hash(id + ':' + pass)) ['prereq-subjects-by-year@', 'prereq-heading@', 'prereq-screen@'].forEach(k => localStorage.removeItem(k + id));
       }
+      const name = r.name || typed;
       sessionStorage.setItem('prereq-user', id);
-      localStorage.setItem('prereq-last', id);
+      localStorage.setItem('prereq-name@' + id, name);
+      localStorage.setItem('prereq-last', name);
       if ($('remember').checked) localStorage.setItem('prereq-remember', id); else localStorage.removeItem('prereq-remember');
       location.reload();
     } catch (e) {
@@ -410,3 +430,14 @@ try{$('uid').value=localStorage.getItem('prereq-last')||''}catch(e){}
   $('login-go').onclick = sheetSignIn;
   $('pin').onkeydown = $('pin2').onkeydown = e => { if (e.key === 'Enter') sheetSignIn(); };
 })();
+
+// light and dark mode, remembered on this device
+function setTheme(t){
+  document.documentElement.dataset.theme=t;
+  const b=document.getElementById('theme'), next=t==='dark'?'light':'dark';
+  b.textContent=next==='dark'?'\u263E':'\u2600';b.setAttribute('aria-label','Switch to '+next+' mode');b.title=b.getAttribute('aria-label');
+  try{localStorage.setItem('prereq-theme',t)}catch(e){}
+}
+let theme;try{theme=localStorage.getItem('prereq-theme')}catch(e){}
+setTheme(theme||(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+document.getElementById('theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
